@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+sqlalchemy
+databases
+python-multipart
+pytesseract
+opencv-python
+pillow
+pandas
+reportlab
+opencv-python-headless
+
