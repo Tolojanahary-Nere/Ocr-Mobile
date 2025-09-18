@@ -10,6 +10,7 @@ const App = () => {
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [selectedFormat, setSelectedFormat] = useState('csv');
+  const [activeSection, setActiveSection] = useState('upload');
 
   useEffect(() => {
     (async () => {
@@ -21,7 +22,6 @@ const App = () => {
     })();
   }, []);
 
-  // 📌 Sélectionner une image
   const pickImage = async () => {
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -31,13 +31,12 @@ const App = () => {
     });
 
     if (!result.canceled) {
-      const uri = result.assets[0].uri; // ✅ nouveau format Expo
+      const uri = result.assets[0].uri;
       setImage(uri);
       uploadImage(uri);
     }
   };
 
-  // 📌 Upload image vers FastAPI
   const uploadImage = async (uri) => {
     const formData = new FormData();
     formData.append('image', {
@@ -65,7 +64,6 @@ const App = () => {
     }
   };
 
-  // 📌 Récupérer historique OCR
   const fetchHistory = async () => {
     try {
       const response = await fetch('http://192.168.2.247:8000/history/');
@@ -77,14 +75,12 @@ const App = () => {
     }
   };
 
-  // 📌 Exporter données OCR (web + mobile)
   const exportData = async () => {
     try {
       const response = await fetch(`http://192.168.2.247:8000/export/${selectedFormat}`);
       if (!response.ok) throw new Error('Export failed');
 
       if (Platform.OS === 'web') {
-        // ✅ Export Web
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -92,7 +88,6 @@ const App = () => {
         a.download = `ocr_results.${selectedFormat}`;
         a.click();
       } else {
-        // ✅ Export Mobile (Android/iOS)
         const blob = await response.blob();
         const reader = new FileReader();
 
@@ -120,39 +115,73 @@ const App = () => {
 
   return (
     <ScrollView style={styles.container}>
+      {/* Header with Logo and Horizontal Menu */}
       <View style={styles.header}>
-        <Text style={styles.title}>OCR App</Text>
+        <Image
+          source={{ uri: 'https://via.placeholder.com/50' }} // Replace with your logo URL
+          style={styles.logo}
+        />
+        <ScrollView horizontal style={styles.menu}>
+          <Text
+            style={[styles.menuItem, activeSection === 'upload' && styles.activeMenuItem]}
+            onPress={() => setActiveSection('upload')}
+          >
+            Upload
+          </Text>
+          <Text
+            style={[styles.menuItem, activeSection === 'history' && styles.activeMenuItem]}
+            onPress={() => setActiveSection('history')}
+          >
+            History
+          </Text>
+          <Text
+            style={[styles.menuItem, activeSection === 'export' && styles.activeMenuItem]}
+            onPress={() => setActiveSection('export')}
+          >
+            Export
+          </Text>
+        </ScrollView>
       </View>
+
+      {/* Content based on selected section */}
       <View style={styles.content}>
-        <Button title="Pick an Image" onPress={pickImage} color="#6200EE" />
-        {image && <Image source={{ uri: image }} style={styles.image} />}
-        {result && (
-          <View style={styles.result}>
-            <Text style={styles.resultText}>ID: {result.id}</Text>
-            <Text style={styles.resultText}>Filename: {result.filename}</Text>
-            <Text style={styles.resultText}>Text: {result.text}</Text>
+        {activeSection === 'upload' && (
+          <>
+            <Button title="Pick an Image" onPress={pickImage} color="#6200EE" />
+            {image && <Image source={{ uri: image }} style={styles.image} />}
+            {result && (
+              <View style={styles.result}>
+                <Text style={styles.resultText}>ID: {result.id}</Text>
+                <Text style={styles.resultText}>Filename: {result.filename}</Text>
+                <Text style={styles.resultText}>Text: {result.text}</Text>
+              </View>
+            )}
+          </>
+        )}
+        {activeSection === 'history' && (
+          <View style={styles.history}>
+            <Text style={styles.subtitle}>History</Text>
+            {history.map((item) => (
+              <View key={item.id} style={styles.historyItem}>
+                <Text>{item.filename} - {item.text.substring(0, 20)}...</Text>
+              </View>
+            ))}
           </View>
         )}
-        <View style={styles.history}>
-          <Text style={styles.subtitle}>History</Text>
-          {history.map((item) => (
-            <View key={item.id} style={styles.historyItem}>
-              <Text>{item.filename} - {item.text.substring(0, 20)}...</Text>
-            </View>
-          ))}
-        </View>
-        <View style={styles.export}>
-          <Picker
-            selectedValue={selectedFormat}
-            onValueChange={(itemValue) => setSelectedFormat(itemValue)}
-            style={styles.picker}
-          >
-            <Picker.Item label="CSV" value="csv" />
-            <Picker.Item label="JSON" value="json" />
-            <Picker.Item label="PDF" value="pdf" />
-          </Picker>
-          <Button title="Export" onPress={exportData} color="#6200EE" />
-        </View>
+        {activeSection === 'export' && (
+          <View style={styles.export}>
+            <Picker
+              selectedValue={selectedFormat}
+              onValueChange={(itemValue) => setSelectedFormat(itemValue)}
+              style={styles.picker}
+            >
+              <Picker.Item label="CSV" value="csv" />
+              <Picker.Item label="JSON" value="json" />
+              <Picker.Item label="PDF" value="pdf" />
+            </Picker>
+            <Button title="Export" onPress={exportData} color="#6200EE" />
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -160,8 +189,11 @@ const App = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
-  header: { padding: 20, backgroundColor: '#6200EE', alignItems: 'center' },
-  title: { color: '#fff', fontSize: 24, fontWeight: 'bold' },
+  header: { padding: 10, backgroundColor: '#6200EE', flexDirection: 'row', alignItems: 'center' },
+  logo: { width: 50, height: 50, marginRight: 10 },
+  menu: { flexDirection: 'row' },
+  menuItem: { padding: 10, color: '#fff', fontSize: 16, marginHorizontal: 5 },
+  activeMenuItem: { fontWeight: 'bold', borderBottomWidth: 2, borderBottomColor: '#fff' },
   content: { padding: 20 },
   image: { width: '100%', height: 200, marginVertical: 10 },
   result: { marginVertical: 10, padding: 10, backgroundColor: '#fff', borderRadius: 8 },
